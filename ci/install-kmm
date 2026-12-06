@@ -318,6 +318,13 @@ if [[ -z "${channel_csv}" ]]; then
   exit 1
 fi
 
+operator_group_target_namespaces='[]'
+if [[ "${KMM_PACKAGE_NAME}" == "kernel-module-management-hub" ]]; then
+  # The Hub CSV supports OwnNamespace only. An empty targetNamespaces list
+  # selects AllNamespaces and makes OLM reject the CSV.
+  operator_group_target_namespaces="[${KMM_NAMESPACE}]"
+fi
+
 oc apply -f - <<EOF
 apiVersion: operators.coreos.com/v1
 kind: OperatorGroup
@@ -325,7 +332,7 @@ metadata:
   name: kmm-operator-group
   namespace: ${KMM_NAMESPACE}
 spec:
-  targetNamespaces: []
+  targetNamespaces: ${operator_group_target_namespaces}
 ---
 apiVersion: operators.coreos.com/v1alpha1
 kind: Subscription

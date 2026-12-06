@@ -39,4 +39,6 @@ the corresponding `KMM_*` environment variables. The standard
 `kernel-module-management-hub` package automatically uses `kmmhub`. Set
 `KMM_RELEASE_JSON_KEY` explicitly when selecting a different catalog key. If a
 local manifest is not available, the installer retains the GitLab URL as a
-compatibility fallback for existing local users.
+compatibility fallback for existing local users. The standard package is
+installed with an all-namespaces OperatorGroup, while the Hub package is
+installed with an OwnNamespace OperatorGroup in `KMM_NAMESPACE`.
