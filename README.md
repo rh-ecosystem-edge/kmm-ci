@@ -33,6 +33,10 @@ OCP-specific image in the matching local `releases/releases-*.json` manifest,
 then installs KMM through an OLM Subscription. The manifests are bundled into
 the CI image so Prow jobs do not need runtime access to internal GitLab. The
 namespace, package, channel, release manifest, manifest directory, catalog
-image, and subscription can be overridden with the corresponding `KMM_*`
-environment variables. If a local manifest is not available, the installer
-retains the GitLab URL as a compatibility fallback for existing local users.
+image, release-manifest catalog key, and subscription can be overridden with
+the corresponding `KMM_*` environment variables. The standard
+`kernel-module-management` package uses the `kmm` catalog key; the
+`kernel-module-management-hub` package automatically uses `kmmhub`. Set
+`KMM_RELEASE_JSON_KEY` explicitly when selecting a different catalog key. If a
+local manifest is not available, the installer retains the GitLab URL as a
+compatibility fallback for existing local users.

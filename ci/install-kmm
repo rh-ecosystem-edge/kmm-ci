@@ -16,6 +16,9 @@ KMM_CHANNEL="${KMM_CHANNEL:-release-2.7}"
 KMM_VERSION="${KMM_VERSION:-${KMM_CHANNEL#release-}}"
 KMM_OCP_VERSION="${KMM_OCP_VERSION:-}"
 KMM_CATALOG_IMAGE="${KMM_CATALOG_IMAGE:-}"
+# Selects the top-level catalog-image map in the release manifest. The Hub
+# package has its own catalog because it is published separately from KMM.
+KMM_RELEASE_JSON_KEY="${KMM_RELEASE_JSON_KEY:-}"
 KMM_MARKETPLACE_TIMEOUT="${KMM_MARKETPLACE_TIMEOUT:-10m}"
 KMM_READINESS_RETRIES="${KMM_READINESS_RETRIES:-60}"
 KMM_READINESS_INTERVAL="${KMM_READINESS_INTERVAL:-10}"
@@ -168,8 +171,16 @@ if [[ -z "${KMM_CATALOG_IMAGE}" ]]; then
       exit 1
     fi
   fi
-  KMM_CATALOG_IMAGE="$(jq -er --arg key "${KMM_OCP_KEY}" \
-    '.kmm[$key] // empty' "${release_json_file}")"
+  release_json_key="${KMM_RELEASE_JSON_KEY:-kmm}"
+  if [[ -z "${KMM_RELEASE_JSON_KEY}" && \
+    "${KMM_PACKAGE_NAME}" == "kernel-module-management-hub" ]]; then
+    release_json_key="kmmhub"
+  fi
+  echo "Reading ${release_json_key} catalog image for ${KMM_OCP_KEY}"
+  KMM_CATALOG_IMAGE="$(jq -er \
+    --arg section "${release_json_key}" \
+    --arg key "${KMM_OCP_KEY}" \
+    '.[$section][$key] // empty' "${release_json_file}")"
 fi
 
 catalogsource_secret_yaml=""
