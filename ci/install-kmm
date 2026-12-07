@@ -47,7 +47,7 @@ print_marketplace_diagnostics() {
 
 print_subscription_diagnostics() {
   echo "Subscription diagnostics:" >&2
-  oc get subscription "${KMM_SUBSCRIPTION_NAME}" \
+  oc get subscriptions.operators.coreos.com "${KMM_SUBSCRIPTION_NAME}" \
     --namespace "${KMM_NAMESPACE}" -o yaml >&2 || true
   oc get installplan --namespace "${KMM_NAMESPACE}" -o yaml >&2 || true
   oc get csv --namespace "${KMM_NAMESPACE}" -o yaml >&2 || true
@@ -352,14 +352,14 @@ echo "Installing KMM CSV ${channel_csv}"
 echo "Waiting for the KMM CSV to be installed"
 csv=""
 for _ in {1..90}; do
-  csv="$(oc get subscription "${KMM_SUBSCRIPTION_NAME}" \
+  csv="$(oc get subscriptions.operators.coreos.com "${KMM_SUBSCRIPTION_NAME}" \
     --namespace "${KMM_NAMESPACE}" \
     -o jsonpath='{.status.currentCSV}' 2>/dev/null || true)"
   if [[ -n "${csv}" ]]; then
     break
   fi
 
-  subscription_conditions="$(oc get subscription "${KMM_SUBSCRIPTION_NAME}" \
+  subscription_conditions="$(oc get subscriptions.operators.coreos.com "${KMM_SUBSCRIPTION_NAME}" \
     --namespace "${KMM_NAMESPACE}" \
     -o jsonpath='{range .status.conditions[*]}{.type}{"\t"}{.reason}{"\t"}{.message}{"\n"}{end}' \
     2>/dev/null || true)"
