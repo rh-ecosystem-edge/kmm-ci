@@ -22,6 +22,8 @@ KMM_RELEASE_JSON_KEY="${KMM_RELEASE_JSON_KEY:-}"
 KMM_MARKETPLACE_TIMEOUT="${KMM_MARKETPLACE_TIMEOUT:-10m}"
 KMM_READINESS_RETRIES="${KMM_READINESS_RETRIES:-60}"
 KMM_READINESS_INTERVAL="${KMM_READINESS_INTERVAL:-10}"
+KMM_CATALOG_RETRIES="${KMM_CATALOG_RETRIES:-2}"
+KMM_CATALOG_RETRY_INTERVAL="${KMM_CATALOG_RETRY_INTERVAL:-10}"
 KMM_CATALOG_PULL_SECRET_PATH="${KMM_CATALOG_PULL_SECRET_PATH:-}"
 KMM_CATALOG_PULL_SECRET_NAME="${KMM_CATALOG_PULL_SECRET_NAME:-kmm-catalog-pull-secret}"
 KMM_PACKAGE_SELECTOR="catalog=${KMM_CATALOG_SOURCE},catalog-namespace=${KMM_CATALOG_NAMESPACE}"
@@ -214,7 +216,8 @@ if [[ -n "${KMM_CATALOG_PULL_SECRET_PATH}" ]]; then
 fi
 
 echo "Using KMM CatalogSource image: ${KMM_CATALOG_IMAGE}"
-oc apply -f - <<EOF
+catalogsource_manifest() {
+  cat <<EOF
 apiVersion: operators.coreos.com/v1alpha1
 kind: CatalogSource
 metadata:
@@ -231,29 +234,62 @@ ${catalogsource_secret_yaml}
     registryPoll:
       interval: 10m
 EOF
+}
+
+wait_for_catalogsource() {
+  local catalog_available=false
+  local catalog_state=""
+
+  for _ in $(seq 1 "${KMM_READINESS_RETRIES}"); do
+    if oc get catalogsource "${KMM_CATALOG_SOURCE}" \
+      --namespace "${KMM_CATALOG_NAMESPACE}" >/dev/null 2>&1; then
+      catalog_available=true
+      catalog_state="$(oc get catalogsource "${KMM_CATALOG_SOURCE}" \
+        --namespace "${KMM_CATALOG_NAMESPACE}" \
+        -o jsonpath='{.status.connectionState.lastObservedState}' 2>/dev/null || true)"
+      if [[ "${catalog_state}" == "READY" ]]; then
+        return 0
+      fi
+    fi
+    sleep "${KMM_READINESS_INTERVAL}"
+  done
+
+  echo "CatalogSource ${KMM_CATALOG_SOURCE} is not READY (state=${catalog_state:-unknown}, exists=${catalog_available})" >&2
+  return 1
+}
+
+wait_for_catalogsource_cleanup() {
+  for _ in $(seq 1 "${KMM_READINESS_RETRIES}"); do
+    if ! oc get catalogsource "${KMM_CATALOG_SOURCE}" \
+      --namespace "${KMM_CATALOG_NAMESPACE}" >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep "${KMM_READINESS_INTERVAL}"
+  done
+
+  echo "CatalogSource ${KMM_CATALOG_SOURCE} did not disappear after deletion" >&2
+  return 1
+}
 
 echo "Waiting for CatalogSource ${KMM_CATALOG_SOURCE}"
-catalog_available=false
-catalog_state=""
-for _ in $(seq 1 "${KMM_READINESS_RETRIES}"); do
-  if oc get catalogsource "${KMM_CATALOG_SOURCE}" \
-    --namespace "${KMM_CATALOG_NAMESPACE}" >/dev/null 2>&1; then
-    catalog_available=true
-    catalog_state="$(oc get catalogsource "${KMM_CATALOG_SOURCE}" \
-      --namespace "${KMM_CATALOG_NAMESPACE}" \
-      -o jsonpath='{.status.connectionState.lastObservedState}' 2>/dev/null || true)"
-    if [[ "${catalog_state}" == "READY" ]]; then
-      break
-    fi
+for attempt in $(seq 1 "${KMM_CATALOG_RETRIES}"); do
+  catalogsource_manifest | oc apply -f -
+  if wait_for_catalogsource; then
+    break
   fi
-  sleep "${KMM_READINESS_INTERVAL}"
-done
 
-if [[ "${catalog_available}" != true || "${catalog_state}" != "READY" ]]; then
-  echo "CatalogSource ${KMM_CATALOG_SOURCE} is not READY" >&2
   print_marketplace_diagnostics
-  exit 1
-fi
+  if (( attempt == KMM_CATALOG_RETRIES )); then
+    echo "CatalogSource ${KMM_CATALOG_SOURCE} did not become READY after ${KMM_CATALOG_RETRIES} attempts" >&2
+    exit 1
+  fi
+
+  echo "Recreating CatalogSource ${KMM_CATALOG_SOURCE} before retry ${attempt}/${KMM_CATALOG_RETRIES}" >&2
+  oc delete catalogsource "${KMM_CATALOG_SOURCE}" \
+    --namespace "${KMM_CATALOG_NAMESPACE}" --wait=true
+  sleep "${KMM_CATALOG_RETRY_INTERVAL}"
+  wait_for_catalogsource_cleanup
+done
 
 echo "Waiting for the PackageManifest API"
 package_api_available=false
