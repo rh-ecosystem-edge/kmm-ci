@@ -117,6 +117,15 @@ fi
 
 KMM_OCP_KEY="ocp${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
 
+# File-based catalogs on OCP 4.15+ need the extracted-content gRPC pod
+# configuration. Without it, OLM can leave a custom CatalogSource without a
+# status, backing pod, Service, or endpoint.
+catalogsource_grpc_pod_config=""
+if (( BASH_REMATCH[1] > 4 ||
+  (BASH_REMATCH[1] == 4 && BASH_REMATCH[2] >= 15) )); then
+  catalogsource_grpc_pod_config=$'  grpcPodConfig:\n    extractContent:\n      cacheDir: /tmp/cache\n      catalogDir: /configs\n    memoryTarget: 30Mi'
+fi
+
 if [[ -z "${KMM_CATALOG_IMAGE}" ]]; then
   generated_release_json=false
   if [[ -z "${KMM_RELEASE_JSON}" ]]; then
@@ -217,6 +226,7 @@ metadata:
 spec:
   displayName: KMM Konflux
   publisher: Kernel Module Management
+${catalogsource_grpc_pod_config}
   sourceType: grpc
   image: ${KMM_CATALOG_IMAGE}
 ${catalogsource_secret_yaml}
