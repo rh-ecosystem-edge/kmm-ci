@@ -119,11 +119,18 @@ KMM_OCP_KEY="ocp${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
 
 # File-based catalogs on OCP 4.15+ need the extracted-content gRPC pod
 # configuration. Without it, OLM can leave a custom CatalogSource without a
-# status, backing pod, Service, or endpoint.
+# status, backing pod, Service, or endpoint. Use the same shape as the
+# built-in catalogs (certified-operators, community-operators,
+# redhat-operators), including nodeSelector, priorityClassName,
+# securityContextConfig and tolerations: on newer payloads the marketplace
+# operator may leave a CatalogSource with none of these reconciled.
+# Only cacheDir/catalogDir belong under extractContent; the rest are
+# direct children of grpcPodConfig (see operators.coreos.com/v1alpha1
+# GrpcPodConfig / ExtractContentConfig).
 catalogsource_grpc_pod_config=""
 if (( BASH_REMATCH[1] > 4 ||
   (BASH_REMATCH[1] == 4 && BASH_REMATCH[2] >= 15) )); then
-  catalogsource_grpc_pod_config=$'  grpcPodConfig:\n    extractContent:\n      cacheDir: /tmp/cache\n      catalogDir: /configs\n    memoryTarget: 30Mi'
+  catalogsource_grpc_pod_config=$'  grpcPodConfig:\n    nodeSelector:\n      kubernetes.io/os: linux\n      node-role.kubernetes.io/master: ""\n    tolerations:\n    - effect: NoSchedule\n      key: node-role.kubernetes.io/master\n      operator: Exists\n    - effect: NoExecute\n      key: node.kubernetes.io/unreachable\n      operator: Exists\n      tolerationSeconds: 120\n    - effect: NoExecute\n      key: node.kubernetes.io/not-ready\n      operator: Exists\n      tolerationSeconds: 120\n    priorityClassName: system-cluster-critical\n    securityContextConfig: restricted\n    memoryTarget: 30Mi\n    extractContent:\n      cacheDir: /tmp/cache\n      catalogDir: /configs'
 fi
 
 if [[ -z "${KMM_CATALOG_IMAGE}" ]]; then
