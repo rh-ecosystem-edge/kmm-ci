@@ -1,36 +1,36 @@
 {
-    "version": "2.7.2",
+    "version": "2.7.3",
     "latest_versions": [
-        "2.5.4",
-        "2.7.2",
-        "2.8.0"
+        "2.5.5",
+        "2.7.3",
+        "2.8.1"
     ],
-    "build_commit": "4035760572a6793b9c6538d5f43a9c9bf7f83a24",
-    "kmm_commit": "9b3c47783344addefaadd816e85dd1bedf377f48",
+    "build_commit": "301d3b871131c5e1d064fed5cec5d269eb7f9f12",
+    "kmm_commit": "5ed89a8f563bfe925334cc461fcde540e71e1582",
     "kmm": {
-        "ocp414": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-op-414@sha256:0e916fba3ca41d1149dab4507af2f9e244139a6a61ddd6c59576b79e9d105620",
-        "ocp415": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-op-415@sha256:b652b97b7434a8781009c9ee3b46330b3414eedad8b9824ceab8b1621a0f780b",
-        "ocp416": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-op-416@sha256:faf1febfa2bbcd851bbb5c19c9d13c521e55a6a4c2d3b3ef72f908388ca19a26",
-        "ocp417": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-op-417@sha256:2ebfc6f56ff4367b70609ed2a28439d4d5540587ccede1433659c00dd5cca5c4",
-        "ocp418": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-op-418@sha256:a0c1f026e85b97ac67163947543b40dbf5ead557cd1fe8ba717a1d9f2f72e9c6",
-        "ocp419": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-op-419@sha256:3a3b38ee5ad7130d62e13a668a39f860d03646139d69b2812bb9c741bd2d6f84",
-        "ocp420": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-op-420@sha256:516aea59fde857625e0d4e1b4882b642e7e08e53fd8c71f67f89a570644012b1",
-        "ocp421": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-op-421@sha256:ece6ff3d8a26cebae835d7ba8ab81132e8910d5eaa88e7aa4ee915a8c1e055dd",
-        "ocp422": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-op-422@sha256:6eaed910a18c983a9e1a16b5cba4b9f8e5015676b161db1ac8987c4e78ebe062",
-        "ocp423": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-op-423@sha256:d18131de6f07df8c466f64c3a766f5a695bd12940088d361c6d064da63e6fb04",
-        "ocp50": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-op-50@sha256:fa79493ea88dbd594daeb7605a1dd72b52f6bd68d080519173b94713abf328e1"
+        "ocp414": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-op-414@sha256:a8f0e11722c15849aa25871cc168ae864fc07bc142691961a4abc882aaced7c1",
+        "ocp415": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-op-415@sha256:ffd1462c54460662b6d66a0c576e52970e541d2cb51007ca77c1d87eaf57129f",
+        "ocp416": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-op-416@sha256:b4b41b7db0c6032ae104355147dd32262214b9fe5a3220bee9ff5c61f7ab82a4",
+        "ocp417": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-op-417@sha256:ac2c764a979cf7f2b8af62bec499f46884a6a48609c2f100657206bf06c196ec",
+        "ocp418": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-op-418@sha256:a650f10cf735780ab3551e1d4a3057f64f098c20756e2438289d829d6187ef18",
+        "ocp419": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-op-419@sha256:b2f4b536726ca36df1be2cbe2ceae94faa634417e31cdf941870154bee4d5d1c",
+        "ocp420": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-op-420@sha256:197ae6803e5fe572d4104422c685e955d74423aa3a5c14f6f4fe898cfbf9d6f3",
+        "ocp421": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-op-421@sha256:d4203e11362fec057fbf4110738ce4a68a3a3e00a8124f7b2ce2b640811b140e",
+        "ocp422": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-op-422@sha256:1bd929841b8877e6465c17b43c311bb6b653b55592ca6f17b577694efd7e2a19",
+        "ocp423": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-op-423@sha256:a4f3be1eae13a4705112ed62ca6b5be2ab634e2215331d9e351cea2bbc662e76",
+        "ocp50": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-op-50@sha256:2e30b91619480341ae76c7a1c259a6745a266311628a428086ea7aaae31cbb4e"
     },
     "kmmhub": {
-        "ocp414": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-hub-414@sha256:ddc03442af7fc36420df9813fd66001cd4fb848bb2c1bc6d683013ba4a37e09d",
-        "ocp415": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-hub-415@sha256:7ff4c835c176ebb8c5e2925c57b8f721be7647b6cf37340eec1eeeaa5d18d6cf",
-        "ocp416": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-hub-416@sha256:c5e1d0fe1cf7b4ec4408068604344f9e70981e1f172439827523a2dc16e7aa02",
-        "ocp417": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-hub-417@sha256:eee80d7446acba1d00d466dfd6119dd756fa00a68eb1020b5b4a8fba30e9da4c",
-        "ocp418": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-hub-418@sha256:f4df64df0dcb400d12c70c74207dc8e8ef02b9a16e7289b670bb6c43bc90d865",
-        "ocp419": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-hub-419@sha256:86f7a3bee086ae014b65a80cf79f734147066041d7ece55cf6b39e75a55b852c",
-        "ocp420": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-hub-420@sha256:d0d75f69d524b046e0c4387ce9f838f359fc3f5959193303d6316272d5fa6f42",
-        "ocp421": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-hub-421@sha256:fdb945e29c4319abe8bb1ebc7d713f9283705c5f2a5826091055352d20022377",
-        "ocp422": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-hub-422@sha256:f370fc9cdc8abedd62be14ae31ac3a5ec1a381fc068afa205670909fa1caf0d3",
-        "ocp423": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-hub-423@sha256:c46210819bae2dc9486bb7a88425801fea7c9613e4d1f71c05b2a844459ab8aa",
-        "ocp50": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-hub-50@sha256:b967a19a3ee919cfa42816fea000defad60c5a43c9b1419aa4431d4fd2f300b8"
+        "ocp414": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-hub-414@sha256:2178e4bddec6d9001b42577b4746d514708cb9a411cd938d8930f512adfbdb67",
+        "ocp415": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-hub-415@sha256:1eee98708854f6e7daf8f39cb3fa3e9c5c76bb0e06d1c5d66555438e03a718ff",
+        "ocp416": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-hub-416@sha256:8cdd28dca8b62f85213b55ca8dedafe3ba5c0840ce475fd8a68a077a40765b24",
+        "ocp417": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-hub-417@sha256:fe4b6975d66a76d6649f7f77c773567ed4f3a92744c26671facc33667bc77822",
+        "ocp418": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-hub-418@sha256:641908017d9ec52e554338f2efda37e7ad07b69c7f17fc9be8c253623a76bc53",
+        "ocp419": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-hub-419@sha256:fde821e7b21089463b8f01c29c601bc09adeea947b3864fc083cdeb513789100",
+        "ocp420": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-hub-420@sha256:5594c977eb261acc3c0c6eca4020a45e8940679048e467e15ed2011e40075875",
+        "ocp421": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-hub-421@sha256:130a236153241334c73d9b007ed7354ecf4aaa5fe658873b969b98b2b43bf535",
+        "ocp422": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-hub-422@sha256:4eab37976f63c6561ccf8c0b7ec2ac54a3929576767e0f499536efede4f3b613",
+        "ocp423": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-hub-423@sha256:4d48b5a4a73da8ff1c955bd07df753074eec76965772b10b0ed358c4d851b30c",
+        "ocp50": "quay.io/redhat-user-workloads/rh-kmm-tenant/fbc-hub-50@sha256:517dd83c50633ed629de4ce297acd434176dd9bb1186a94e8367caea335fa38e"
     }
 }
