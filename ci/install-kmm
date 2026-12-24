@@ -27,6 +27,18 @@ KMM_CATALOG_RETRY_INTERVAL="${KMM_CATALOG_RETRY_INTERVAL:-10}"
 KMM_CATALOG_PULL_SECRET_PATH="${KMM_CATALOG_PULL_SECRET_PATH:-}"
 KMM_CATALOG_PULL_SECRET_NAME="${KMM_CATALOG_PULL_SECRET_NAME:-kmm-catalog-pull-secret}"
 KMM_PACKAGE_SELECTOR="catalog=${KMM_CATALOG_SOURCE},catalog-namespace=${KMM_CATALOG_NAMESPACE}"
+# Hub->spoke (MCM) delivery is applied by the OCM klusterlet-work-sa (the
+# identity the klusterlet-agent pod runs as), which does not hold those
+# permissions and is rejected by the policy. The grant is delivered via an ACM
+# Policy (ci/mcm-delivery-policy.yaml) applied on the Hub install path when
+# ACM is present, so it converges on every managed cluster and self-heals on
+# drift. The spoke namespace the policy targets is
+# KMM_MCM_DELIVERY_SPOKE_NAMESPACE (default openshift-kmm).
+# Set KMM_MCM_RBAC=false to skip applying the policy, or point
+# KMM_MCM_DELIVERY_POLICY_FILE at a different policy manifest.
+KMM_MCM_RBAC="${KMM_MCM_RBAC:-true}"
+KMM_MCM_DELIVERY_SPOKE_NAMESPACE="${KMM_MCM_DELIVERY_SPOKE_NAMESPACE:-openshift-kmm}"
+KMM_MCM_DELIVERY_POLICY_FILE="${KMM_MCM_DELIVERY_POLICY_FILE:-}"
 
 echo "Installing ${KMM_PACKAGE_NAME} ${KMM_VERSION} from the Konflux CatalogSource"
 
@@ -462,5 +474,58 @@ for deployment in "${deployments[@]}"; do
     "deployment.apps/${deployment}" \
     --namespace "${KMM_NAMESPACE}" --timeout=10m
 done
+
+# The kmm-resource-access deny-by-default ValidatingAdmissionPolicy is present
+# in current KMM releases (2.5.x, 2.7.x, 2.8.x) and denies Module/BootModuleConfig
+# create/update for anyone without the matching `manage-kmm-modules`/
+# `manage-kmm-bootmoduleconfigs` permission on the namespace. Hub->spoke (MCM)
+# delivery applies its Module from the OCM klusterlet-work-sa, which does not
+# hold those permissions, so every MCM apply is rejected and the ManifestWork
+# stays Applied=False. The grant ships as an ACM Policy (applied below on the
+# Hub install path); the config-policy-controller creates and keeps the
+# ClusterRole/ClusterRoleBinding on every cluster selected by the Placement.
+# The policy manifest ships its own Placement (bound to ACM's `global`
+# ManagedClusterSet) rather than depending on ACM's built-in `global`
+# Placement object, so the binding references a Placement we create and update
+# atomically with the policy. The `namespaces` resource is
+# cluster-scoped, so a namespace-scoped grant would not satisfy the policy.
+if [[ "${KMM_PACKAGE_NAME}" == "kernel-module-management-hub" ]] && [[ "${KMM_MCM_RBAC}" == "true" ]]; then
+  KMM_MCM_DELIVERY_POLICY_FILE="${KMM_MCM_DELIVERY_POLICY_FILE:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/mcm-delivery-policy.yaml}"
+  echo "Discovering the ACM policy API group"
+  if ! policy_api_resources="$(oc api-resources --api-group=policy.open-cluster-management.io --no-headers 2>&1)"; then
+    echo "Failed to discover the policy.open-cluster-management.io API group; refusing to continue with an unverifiable ACM state: ${policy_api_resources}" >&2
+    exit 1
+  fi
+  if printf '%s\n' "${policy_api_resources}" | awk '$1 == "policies" {found=1} END {exit !found}'; then
+    echo "Applying MCM delivery RBAC ACM Policy from ${KMM_MCM_DELIVERY_POLICY_FILE}"
+    sed "s/__KMM_NAMESPACE__/${KMM_MCM_DELIVERY_SPOKE_NAMESPACE}/g" \
+      "${KMM_MCM_DELIVERY_POLICY_FILE}" | oc apply -f -
+
+    if ! oc get placement allow-mcm-delivery-rbac \
+      --namespace open-cluster-management-global-set >/dev/null 2>&1; then
+      echo "ACM Placement open-cluster-management-global-set/allow-mcm-delivery-rbac was not created; MCM delivery RBAC will not reach managed clusters" >&2
+      exit 1
+    fi
+
+    placement_clusters=""
+    for _ in {1..12}; do
+      placement_clusters="$(oc get placementdecision \
+        --namespace open-cluster-management-global-set \
+        --selector cluster.open-cluster-management.io/placement=allow-mcm-delivery-rbac \
+        -o jsonpath='{range .items[*].status.decisions[*]}{.clusterName}{"\n"}{end}' 2>/dev/null || true)"
+      if [[ -n "${placement_clusters//[[:space:]]/}" ]]; then
+        break
+      fi
+      sleep 5
+    done
+    if [[ -z "${placement_clusters//[[:space:]]/}" ]]; then
+      echo "WARNING: ACM Placement allow-mcm-delivery-rbac selects no managed clusters; MCM delivery RBAC will not be delivered anywhere" >&2
+    else
+      echo "ACM Placement allow-mcm-delivery-rbac selected clusters: ${placement_clusters//$'\n'/ }"
+    fi
+  else
+    echo "ACM policy API not found; skipping MCM delivery RBAC Policy (managed clusters will not be granted klusterlet-work-sa access)" >&2
+  fi
+fi
 
 oc get csv "${csv}" --namespace "${KMM_NAMESPACE}"
