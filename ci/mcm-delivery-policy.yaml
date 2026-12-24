@@ -1,0 +1,87 @@
+# ACM Policy granting the OCM klusterlet-work-sa the permissions required by
+# the kmm-resource-access ValidatingAdmissionPolicy so hub -> spoke (MCM)
+# delivery can create/update Module and BootModuleConfig resources.
+#
+# Placement source: we ship our own Placement
+# (open-cluster-management-global-set/allow-mcm-delivery-rbac) instead of
+# depending on ACM's built-in `global` Placement object, so the binding below
+# references a Placement we create and update atomically with this manifest.
+# The Placement selects every cluster in ACM's built-in `global`
+# ManagedClusterSet (all managed clusters, including local-cluster) and opts
+# into unreachable/unavailable clusters with tolerations, mirroring the
+# built-in placement's behavior. The config-policy-controller on each selected
+# managed cluster creates and keeps the ClusterRole/ClusterRoleBinding in
+# place. Policy, Placement and PlacementBinding live in
+# open-cluster-management-global-set because a PlacementBinding can only
+# reference a Placement in its own namespace. __KMM_NAMESPACE__ is substituted
+# by ci/install-kmm with the spoke namespace.
+apiVersion: cluster.open-cluster-management.io/v1beta1
+kind: Placement
+metadata:
+  name: allow-mcm-delivery-rbac
+  namespace: open-cluster-management-global-set
+spec:
+  clusterSets:
+    - global
+  tolerations:
+    - key: cluster.open-cluster-management.io/unreachable
+      operator: Equal
+    - key: cluster.open-cluster-management.io/unavailable
+      operator: Equal
+---
+apiVersion: policy.open-cluster-management.io/v1
+kind: Policy
+metadata:
+  name: allow-mcm-delivery-rbac
+  namespace: open-cluster-management-global-set
+spec:
+  remediationAction: enforce
+  disabled: false
+  policy-templates:
+    - objectDefinition:
+        apiVersion: policy.open-cluster-management.io/v1
+        kind: ConfigurationPolicy
+        metadata:
+          name: klusterlet-mcm-delivery-rbac
+        spec:
+          severity: high
+          object-templates:
+            - complianceType: mustonlyhave
+              objectDefinition:
+                apiVersion: rbac.authorization.k8s.io/v1
+                kind: ClusterRole
+                metadata:
+                  name: kmm-mcm-delivery-__KMM_NAMESPACE__
+                rules:
+                  - apiGroups: [""]
+                    resources: ["namespaces"]
+                    resourceNames: ["__KMM_NAMESPACE__"]
+                    verbs: ["manage-kmm-modules", "manage-kmm-bootmoduleconfigs"]
+            - complianceType: mustonlyhave
+              objectDefinition:
+                apiVersion: rbac.authorization.k8s.io/v1
+                kind: ClusterRoleBinding
+                metadata:
+                  name: kmm-mcm-delivery-__KMM_NAMESPACE__
+                subjects:
+                  - kind: ServiceAccount
+                    name: klusterlet-work-sa
+                    namespace: open-cluster-management-agent
+                roleRef:
+                  apiGroup: rbac.authorization.k8s.io
+                  kind: ClusterRole
+                  name: kmm-mcm-delivery-__KMM_NAMESPACE__
+---
+apiVersion: policy.open-cluster-management.io/v1
+kind: PlacementBinding
+metadata:
+  name: bind-allow-mcm-delivery-rbac
+  namespace: open-cluster-management-global-set
+placementRef:
+  apiGroup: cluster.open-cluster-management.io
+  kind: Placement
+  name: allow-mcm-delivery-rbac
+subjects:
+  - apiGroup: policy.open-cluster-management.io
+    kind: Policy
+    name: allow-mcm-delivery-rbac

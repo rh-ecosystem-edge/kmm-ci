@@ -7,4 +7,7 @@ KMM_SUBSCRIPTION_NAME="${KMM_SUBSCRIPTION_NAME:-kernel-module-management-subscri
 
 oc delete subscription "${KMM_SUBSCRIPTION_NAME}" \
   --namespace "${KMM_NAMESPACE}" --ignore-not-found
+# The klusterlet-work-sa VAP grant is delivered via the ACM Policy applied by
+# the Hub install path; it self-heals and is reused on reinstall. Intentionally
+# not deleted here: spoke-side cleanup must not fight the policy controller.
 oc delete namespace "${KMM_NAMESPACE}" --ignore-not-found
