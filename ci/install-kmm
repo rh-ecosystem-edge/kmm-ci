@@ -29,16 +29,22 @@ KMM_CATALOG_PULL_SECRET_NAME="${KMM_CATALOG_PULL_SECRET_NAME:-kmm-catalog-pull-s
 KMM_PACKAGE_SELECTOR="catalog=${KMM_CATALOG_SOURCE},catalog-namespace=${KMM_CATALOG_NAMESPACE}"
 # Hub->spoke (MCM) delivery is applied by the OCM klusterlet-work-sa (the
 # identity the klusterlet-agent pod runs as), which does not hold those
-# permissions and is rejected by the policy. The grant is delivered via an ACM
-# Policy (ci/mcm-delivery-policy.yaml) applied on the Hub install path when
-# ACM is present, so it converges on every managed cluster and self-heals on
-# drift. The spoke namespace the policy targets is
-# KMM_MCM_DELIVERY_SPOKE_NAMESPACE (default openshift-kmm).
-# Set KMM_MCM_RBAC=false to skip applying the policy, or point
-# KMM_MCM_DELIVERY_POLICY_FILE at a different policy manifest.
+# permissions and is rejected by the policy. The grant is delivered two ways:
+#   1) directly on the managed cluster (ci/mcm-delivery-rbac.yaml) by the
+#      managed install path -- deterministic, used by the OpenShift CI
+#      hub-spoke topology where the spoke never receives the ACM policy
+#      framework addons;
+#   2) via an ACM Policy (ci/mcm-delivery-policy.yaml) applied on the Hub
+#      install path when the ACM policy API is present, so it converges on
+#      every managed cluster and self-heals on drift.
+# The spoke namespace the grant targets is KMM_MCM_DELIVERY_SPOKE_NAMESPACE
+# (default openshift-kmm). Set KMM_MCM_RBAC=false to skip the grants, or
+# point KMM_MCM_DELIVERY_POLICY_FILE / KMM_MCM_DELIVERY_RBAC_FILE at
+# different manifests.
 KMM_MCM_RBAC="${KMM_MCM_RBAC:-true}"
 KMM_MCM_DELIVERY_SPOKE_NAMESPACE="${KMM_MCM_DELIVERY_SPOKE_NAMESPACE:-openshift-kmm}"
 KMM_MCM_DELIVERY_POLICY_FILE="${KMM_MCM_DELIVERY_POLICY_FILE:-}"
+KMM_MCM_DELIVERY_RBAC_FILE="${KMM_MCM_DELIVERY_RBAC_FILE:-}"
 
 echo "Installing ${KMM_PACKAGE_NAME} ${KMM_VERSION} from the Konflux CatalogSource"
 
@@ -474,6 +480,25 @@ for deployment in "${deployments[@]}"; do
     "deployment.apps/${deployment}" \
     --namespace "${KMM_NAMESPACE}" --timeout=10m
 done
+
+# Direct RBAC grant for the managed (spoke) install path. The OpenShift CI
+# hub-spoke topology imports the spoke with the raw klusterlet import
+# manifest path; the hub never delivers the governance policy-framework
+# addons (config-policy-controller) to such imported spokes, so the ACM
+# Policy applied on the Hub path (when present) never reaches the spoke and
+# the VAP denies every MCM-applied Module/BootModuleConfig. Applying the
+# same ClusterRole/ClusterRoleBinding here makes the grant deterministic and
+# does not depend on the ACM addon delivery. Kept in sync with
+# ci/mcm-delivery-policy.yaml. The grant is applied only when the managed
+# package is installed and KMM_MCM_RBAC is not false.
+KMM_MCM_DELIVERY_RBAC_FILE_RESOLVED="${KMM_MCM_DELIVERY_RBAC_FILE:-}"
+
+if [[ "${KMM_PACKAGE_NAME}" != "kernel-module-management-hub" ]] && [[ "${KMM_MCM_RBAC}" == "true" ]]; then
+  KMM_MCM_DELIVERY_RBAC_FILE_RESOLVED="${KMM_MCM_DELIVERY_RBAC_FILE_RESOLVED:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/mcm-delivery-rbac.yaml}"
+  echo "Applying direct MCM delivery RBAC for klusterlet-work-sa on this spoke from ${KMM_MCM_DELIVERY_RBAC_FILE_RESOLVED}"
+  sed "s/__KMM_NAMESPACE__/${KMM_MCM_DELIVERY_SPOKE_NAMESPACE}/g" \
+    "${KMM_MCM_DELIVERY_RBAC_FILE_RESOLVED}" | oc apply -f -
+fi
 
 # The kmm-resource-access deny-by-default ValidatingAdmissionPolicy is present
 # in current KMM releases (2.5.x, 2.7.x, 2.8.x) and denies Module/BootModuleConfig

@@ -1,0 +1,45 @@
+# Direct RBAC grant for hub-to-spoke (MCM) delivery, applied on the managed
+# cluster itself at install time.
+#
+# The `kmm-resource-access` deny-by-default ValidatingAdmissionPolicy is
+# present in current KMM releases (2.5.x, 2.7.x, 2.8.x) and denies
+# Module/BootModuleConfig create/update for anyone without the matching
+# `manage-kmm-modules`/`manage-kmm-bootmoduleconfigs` permission on the
+# namespace. Hub->spoke delivery is applied by the OCM klusterlet-work-sa,
+# which does not hold those permissions, so without a grant the ManifestWork
+# stays Applied=False and the spoke Module is never created.
+#
+# ci/mcm-delivery-policy.yaml delivers the same grant via an ACM Policy for
+# hubs where the governance policy framework is deployed. In the OpenShift CI
+# hub-spoke topology the imported spoke does not receive the policy framework
+# addons (only cluster-proxy, work-manager and managed-serviceaccount are
+# delivered), so the ACM Policy never creates the ClusterRole/ClusterRoleBinding
+# there and the VAP keeps denying every Module apply. The managed install path
+# applies this manifest directly with `oc apply` instead, making the grant
+# deterministic for every CI topology.
+#
+# The namespaces resource is cluster-scoped, which is why a namespace-scoped
+# grant would not satisfy the admission policy. __KMM_NAMESPACE__ is replaced
+# with KMM_MCM_DELIVERY_SPOKE_NAMESPACE (default openshift-kmm) at apply time.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kmm-mcm-delivery-__KMM_NAMESPACE__
+rules:
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    resourceNames: ["__KMM_NAMESPACE__"]
+    verbs: ["manage-kmm-modules", "manage-kmm-bootmoduleconfigs"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kmm-mcm-delivery-__KMM_NAMESPACE__
+subjects:
+  - kind: ServiceAccount
+    name: klusterlet-work-sa
+    namespace: open-cluster-management-agent
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kmm-mcm-delivery-__KMM_NAMESPACE__
