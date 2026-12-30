@@ -32,13 +32,20 @@ KMM_PACKAGE_SELECTOR="catalog=${KMM_CATALOG_SOURCE},catalog-namespace=${KMM_CATA
 # permissions and is rejected by the policy. The grant is delivered via an ACM
 # Policy (ci/mcm-delivery-policy.yaml) applied on the Hub install path when
 # ACM is present, so it converges on every managed cluster and self-heals on
-# drift. The spoke namespace the policy targets is
-# KMM_MCM_DELIVERY_SPOKE_NAMESPACE (default openshift-kmm).
+# drift. The policyController addon is disabled by default on imported
+# managed clusters, so the Hub install path enables it on every cluster
+# selected by the Placement and waits for the ClusterRole to appear on the
+# managed cluster (failing loudly otherwise). The spoke namespace the policy
+# targets is KMM_MCM_DELIVERY_SPOKE_NAMESPACE (default openshift-kmm).
 # Set KMM_MCM_RBAC=false to skip applying the policy, or point
-# KMM_MCM_DELIVERY_POLICY_FILE at a different policy manifest.
+# KMM_MCM_DELIVERY_POLICY_FILE at a different policy manifest. KMM_MCM_RBAC_WAIT_TIMEOUT_MINUTES
+# controls how long the ClusterRole wait may take (default 15).
 KMM_MCM_RBAC="${KMM_MCM_RBAC:-true}"
 KMM_MCM_DELIVERY_SPOKE_NAMESPACE="${KMM_MCM_DELIVERY_SPOKE_NAMESPACE:-openshift-kmm}"
 KMM_MCM_DELIVERY_POLICY_FILE="${KMM_MCM_DELIVERY_POLICY_FILE:-}"
+# How long to wait for the config-policy-controller on a managed cluster to
+# enforce the MCM delivery RBAC policy (via the policyController addon).
+KMM_MCM_RBAC_WAIT_TIMEOUT_MINUTES="${KMM_MCM_RBAC_WAIT_TIMEOUT_MINUTES:-15}"
 
 echo "Installing ${KMM_PACKAGE_NAME} ${KMM_VERSION} from the Konflux CatalogSource"
 
@@ -522,6 +529,42 @@ if [[ "${KMM_PACKAGE_NAME}" == "kernel-module-management-hub" ]] && [[ "${KMM_MC
       echo "WARNING: ACM Placement allow-mcm-delivery-rbac selects no managed clusters; MCM delivery RBAC will not be delivered anywhere" >&2
     else
       echo "ACM Placement allow-mcm-delivery-rbac selected clusters: ${placement_clusters//$'\n'/ }"
+      # The policyController addon is disabled by default on imported managed
+      # clusters. Without the config-policy-controller on the spoke, the
+      # ConfigurationPolicy applied above is never enforced there, the
+      # kmm-mcm-delivery-${KMM_MCM_DELIVERY_SPOKE_NAMESPACE} ClusterRole/
+      # ClusterRoleBinding is never created, and the VAP keeps denying every
+      # MCM-applied Module. Enable it on every cluster selected by the
+      # Placement (including local-cluster, where it is already installed).
+      # Then wait for the ClusterRole to appear on the managed cluster as an
+      # end-to-end check of the whole chain (addon -> config-policy-controller
+      # -> policy enforced).
+      for cluster in ${placement_clusters}; do
+        echo "Enabling the policyController addon on managed cluster ${cluster}"
+        oc patch klusterletaddonconfig "${cluster}" -n "${cluster}" \
+          --type=merge -p '{"spec":{"policyController":{"enabled":true}}}'
+      done
+      if [[ -n "${SHARED_DIR:-}" && -r "${SHARED_DIR}/managed-cluster-kubeconfig" ]]; then
+        echo "Waiting for the config-policy-controller to enforce the MCM delivery RBAC on the managed cluster"
+        rbac_deadline=$((SECONDS + KMM_MCM_RBAC_WAIT_TIMEOUT_MINUTES * 60))
+        rbac_found=false
+        while (( SECONDS < rbac_deadline )); do
+          if KUBECONFIG="${SHARED_DIR}/managed-cluster-kubeconfig" \
+            oc get clusterrole "kmm-mcm-delivery-${KMM_MCM_DELIVERY_SPOKE_NAMESPACE}" \
+            >/dev/null 2>&1; then
+            rbac_found=true
+            break
+          fi
+          sleep 10
+        done
+        if [[ "${rbac_found}" != "true" ]]; then
+          echo "Timed out waiting for the MCM delivery RBAC ClusterRole on the managed cluster; hub-to-spoke delivery will fail" >&2
+          exit 1
+        fi
+        echo "MCM delivery RBAC is in place on the managed cluster"
+      else
+        echo "WARNING: SHARED_DIR/managed-cluster-kubeconfig is not readable; skipping the ClusterRole wait"
+      fi
     fi
   else
     echo "ACM policy API not found; skipping MCM delivery RBAC Policy (managed clusters will not be granted klusterlet-work-sa access)" >&2
