@@ -541,8 +541,40 @@ if [[ "${KMM_PACKAGE_NAME}" == "kernel-module-management-hub" ]] && [[ "${KMM_MC
       # -> policy enforced).
       for cluster in ${placement_clusters}; do
         echo "Enabling the policyController addon on managed cluster ${cluster}"
-        oc patch klusterletaddonconfig "${cluster}" -n "${cluster}" \
-          --type=merge -p '{"spec":{"policyController":{"enabled":true}}}'
+        get_out="$(oc get klusterletaddonconfig "${cluster}" -n "${cluster}" -o name 2>&1)" || get_rc=$?
+        if [[ -z "${get_rc:-}" ]]; then
+          oc patch klusterletaddonconfig "${cluster}" -n "${cluster}" \
+            --type=merge -p '{"spec":{"policyController":{"enabled":true}}}' || exit 1
+        elif printf '%s' "${get_out}" | grep -qi "not found"; then
+          # Clusters imported through the raw klusterlet import-manifest path
+          # may not have a KlusterletAddonConfig at all. Create one with all
+          # required spec blocks; keep the other addons disabled so behavior
+          # matches the default (policyController is the only one we need to
+          # enforce the MCM delivery RBAC).
+          echo "Cluster ${cluster} has no klusterletaddonconfig; creating one"
+          cat <<EOF | oc create -f -
+apiVersion: agent.open-cluster-management.io/v1
+kind: KlusterletAddonConfig
+metadata:
+  name: ${cluster}
+  namespace: ${cluster}
+spec:
+  searchCollector:
+    enabled: false
+  policyController:
+    enabled: true
+  applicationManager:
+    enabled: false
+  certPolicyController:
+    enabled: false
+EOF
+        else
+          # A non-NotFound error: do not guess, fail loudly instead of
+          # risking overwrite of a fully-configured KlusterletAddonConfig.
+          echo "Failed to read klusterletaddonconfig ${cluster} in namespace ${cluster}: ${get_out}" >&2
+          exit 1
+        fi
+        unset get_rc
       done
       if [[ -n "${SHARED_DIR:-}" && -r "${SHARED_DIR}/managed-cluster-kubeconfig" ]]; then
         echo "Waiting for the config-policy-controller to enforce the MCM delivery RBAC on the managed cluster"
